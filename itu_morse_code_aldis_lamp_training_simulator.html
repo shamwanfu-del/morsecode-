@@ -1,0 +1,1704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ITU Morse Code & Aldis Lamp Training Simulator</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        navy: {
+                            950: '#060b14',
+                            900: '#0b1322',
+                            850: '#101b30',
+                            800: '#16243d',
+                            700: '#1e3152',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar for technical console look */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0b1322;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e3152;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #38bdf8;
+        }
+
+        /* Realistic Aldis Signal Lamp Glow */
+        .aldis-lamp-off {
+            background: radial-gradient(circle at 35% 35%, #334155 0%, #1e293b 55%, #0f172a 100%);
+            box-shadow: inset 0 4px 12px rgba(0,0,0,0.8), 0 0 0 4px #1e293b, 0 8px 20px rgba(0,0,0,0.6);
+        }
+        .aldis-lamp-on {
+            background: radial-gradient(circle at 40% 40%, #ffffff 0%, #fef08a 30%, #f59e0b 75%, #d97706 100%);
+            box-shadow: 
+                inset 0 0 15px #ffffff,
+                0 0 0 4px #fbbf24,
+                0 0 35px 10px rgba(245, 158, 11, 0.75),
+                0 0 80px 25px rgba(251, 191, 36, 0.45);
+        }
+
+        /* Telegraph Key Mechanical Press Effect */
+        .telegraph-key-btn {
+            transition: transform 0.04s ease, box-shadow 0.04s ease;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .telegraph-key-btn:active, .telegraph-key-pressed {
+            transform: translateY(4px) scale(0.985);
+            box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.7), 0 1px 2px rgba(0, 0, 0, 0.5) !important;
+        }
+
+        /* Range Slider Custom Styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #1e3152;
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body class="bg-navy-950 text-slate-200 min-h-screen flex flex-col font-sans selection:bg-sky-500 selection:text-white">
+
+    <!-- Top Navigation & Global Transceiver Controls -->
+    <header class="bg-navy-900 border-b border-slate-800 sticky top-0 z-30 shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            
+            <!-- Brand / Course Header -->
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-lg bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-lg font-bold tracking-tight text-white">ITU-R M.1677 Morse & Aldis Simulator</h1>
+                            <span class="hidden sm:inline-block px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider bg-amber-500/10 text-amber-400 border border-amber-500/30 rounded">HD Maritime / Comms Lab</span>
+                        </div>
+                        <p class="text-xs text-slate-400">Continuous Wave (CW) & Visual Signal Lamp Training Console</p>
+                    </div>
+                </div>
+                <!-- Audio Context Status Pill (Mobile/Desktop) -->
+                <button id="audioUnlockBtn" onclick="initAudio()" class="lg:hidden px-3 py-1.5 rounded-lg text-xs font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5">
+                    <span id="audioDotMobile" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                    <span id="audioStatusMobile">Audio Ready</span>
+                </button>
+            </div>
+
+            <!-- Global Signal Parameters (WPM, Farnsworth, Pitch, Volume) -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-navy-950/70 p-2.5 rounded-xl border border-slate-800/80">
+                <!-- Standard Speed (WPM) -->
+                <div class="flex flex-col justify-between px-2">
+                    <div class="flex justify-between items-center text-xs mb-1">
+                        <span class="text-slate-400 font-medium">Speed (WPM)</span>
+                        <span id="wpmDisplay" class="font-mono font-bold text-sky-400">12 WPM</span>
+                    </div>
+                    <input type="range" id="wpmSlider" min="5" max="25" value="12" class="w-full">
+                    <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-0.5">
+                        <span>1 dit = <span id="ditMsDisplay">100</span>ms</span>
+                        <span>PARIS</span>
+                    </div>
+                </div>
+
+                <!-- Farnsworth Spacing -->
+                <div class="flex flex-col justify-between px-2 border-l border-slate-800">
+                    <div class="flex justify-between items-center text-xs mb-1">
+                        <span class="text-slate-400 font-medium" title="Slows down spacing between characters while keeping character speed fast">Farnsworth</span>
+                        <label class="inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="farnsworthToggle" class="sr-only peer">
+                            <div class="w-7 h-4 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all relative peer-checked:bg-sky-500"></div>
+                        </label>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="range" id="farnsworthSlider" min="4" max="20" value="8" disabled class="w-full opacity-40 transition-opacity">
+                    </div>
+                    <div class="text-[10px] font-mono text-slate-500 mt-0.5 text-right">
+                        <span id="farnsworthDisplay">Standard Spacing</span>
+                    </div>
+                </div>
+
+                <!-- CW Sidetone Pitch (Hz) -->
+                <div class="flex flex-col justify-between px-2 sm:border-l border-slate-800">
+                    <div class="flex justify-between items-center text-xs mb-1">
+                        <span class="text-slate-400 font-medium">CW Pitch</span>
+                        <span id="freqDisplay" class="font-mono font-bold text-amber-400">700 Hz</span>
+                    </div>
+                    <input type="range" id="freqSlider" min="450" max="950" step="10" value="700" class="w-full">
+                    <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-0.5">
+                        <span>450Hz</span>
+                        <span>950Hz</span>
+                    </div>
+                </div>
+
+                <!-- Output Mode & Gain -->
+                <div class="flex flex-col justify-between px-2 border-l border-slate-800">
+                    <div class="flex justify-between items-center text-xs mb-1">
+                        <span class="text-slate-400 font-medium">TX Volume</span>
+                        <span id="volDisplay" class="font-mono font-bold text-emerald-400">75%</span>
+                    </div>
+                    <input type="range" id="volSlider" min="0" max="100" value="75" class="w-full">
+                    <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-0.5">
+                        <span>Mute</span>
+                        <span>Max</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mode Navigation Tabs -->
+        <div class="max-w-7xl mx-auto px-4 flex overflow-x-auto border-t border-slate-800/60 bg-navy-900/50">
+            <button onclick="switchTab('transmitter')" id="tab-transmitter" class="tab-btn active px-5 py-3 text-sm font-semibold border-b-2 border-sky-400 text-sky-400 flex items-center gap-2 whitespace-nowrap transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0"/></svg>
+                1. Text-to-Morse Transmitter
+            </button>
+            <button onclick="switchTab('keyer')" id="tab-keyer" class="tab-btn px-5 py-3 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-2 whitespace-nowrap transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"/></svg>
+                2. Interactive Telegraph Keyer
+            </button>
+            <button onclick="switchTab('drill')" id="tab-drill" class="tab-btn px-5 py-3 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-2 whitespace-nowrap transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                3. Reception & Decoding Drill
+            </button>
+            <button onclick="switchTab('reference')" id="tab-reference" class="tab-btn px-5 py-3 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-2 whitespace-nowrap transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                4. ITU Reference & Timing Guide
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- LEFT / PRIMARY WORKSPACE (8 Cols on Desktop) -->
+        <div class="lg:col-span-8 flex flex-col gap-6">
+
+            <!-- ========================================== -->
+            <!-- VIEW 1: TEXT-TO-MORSE TRANSMITTER          -->
+            <!-- ========================================== -->
+            <section id="view-transmitter" class="space-y-6">
+                <div class="bg-navy-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <div>
+                            <h2 class="text-base font-bold text-white flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                                Automated CW & Signal Lamp Encoder
+                            </h2>
+                            <p class="text-xs text-slate-400">Enter plaintext or select a standard maritime/radio procedure message to encode and transmit.</p>
+                        </div>
+                        <span class="text-xs font-mono text-slate-400 bg-navy-950 px-2.5 py-1 rounded border border-slate-800">
+                            Prosigns: use <code class="text-amber-400">&lt;AR&gt;</code>, <code class="text-amber-400">&lt;SK&gt;</code>, <code class="text-amber-400">&lt;BT&gt;</code>
+                        </span>
+                    </div>
+
+                    <!-- Maritime & Comms Quick-Load Presets -->
+                    <div class="mb-4">
+                        <label class="block text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-2">Maritime & Procedure Presets:</label>
+                        <div class="flex flex-wrap gap-2">
+                            <button onclick="setTxPreset('SOS')" class="px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30 hover:bg-rose-500/25 transition">SOS (Distress)</button>
+                            <button onclick="setTxPreset('MAYDAY DE MSTI K')" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-navy-800 text-slate-200 border border-slate-700 hover:border-sky-400 transition">MAYDAY DE MSTI K</button>
+                            <button onclick="setTxPreset('PAN PAN PAN')" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-navy-800 text-slate-200 border border-slate-700 hover:border-sky-400 transition">PAN PAN (Urgency)</button>
+                            <button onclick="setTxPreset('SECURITE')" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-navy-800 text-slate-200 border border-slate-700 hover:border-sky-400 transition">SECURITE (Safety)</button>
+                            <button onclick="setTxPreset('CQ DE VR2HK K')" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-navy-800 text-slate-200 border border-slate-700 hover:border-sky-400 transition">CQ DE VR2HK K</button>
+                            <button onclick="setTxPreset('WHAT HATH GOD WROUGHT <AR>')" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-navy-800 text-slate-200 border border-slate-700 hover:border-sky-400 transition">WHAT HATH GOD WROUGHT</button>
+                        </div>
+                    </div>
+
+                    <!-- Message Input Box -->
+                    <div class="relative mb-4">
+                        <textarea id="txInput" rows="2" class="w-full bg-navy-950 border border-slate-700 focus:border-sky-400 focus:ring-1 focus:ring-sky-400 rounded-xl p-3.5 font-mono text-base text-white uppercase tracking-wider outline-none transition" placeholder="TYPE MESSAGE TO TRANSMIT...">CQ DE MSTI K</textarea>
+                        <button onclick="clearTxInput()" class="absolute top-3 right-3 text-xs font-mono text-slate-500 hover:text-slate-300 bg-navy-900 px-2 py-1 rounded border border-slate-800">Clear</button>
+                    </div>
+
+                    <!-- Playback Controls -->
+                    <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800/80">
+                        <div class="flex items-center gap-2">
+                            <button id="txPlayBtn" onclick="startTransmission()" class="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-navy-950 font-bold text-sm flex items-center gap-2 shadow-lg shadow-sky-500/20 transition cursor-pointer">
+                                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                                Transmit
+                            </button>
+                            <button id="txPauseBtn" onclick="pauseTransmission()" disabled class="px-4 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-700 disabled:opacity-40 text-slate-200 font-semibold text-sm flex items-center gap-2 border border-slate-700 transition cursor-pointer">
+                                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                                Pause
+                            </button>
+                            <button id="txStopBtn" onclick="stopTransmission()" class="px-4 py-2.5 rounded-xl bg-navy-800 hover:bg-rose-500/20 hover:text-rose-400 hover:border-rose-500/40 text-slate-300 font-semibold text-sm flex items-center gap-2 border border-slate-700 transition cursor-pointer">
+                                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>
+                                Stop
+                            </button>
+                        </div>
+
+                        <div class="flex items-center gap-4">
+                            <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-300">
+                                <input type="checkbox" id="txLoopToggle" class="rounded bg-navy-950 border-slate-700 text-sky-500 focus:ring-sky-500">
+                                <span>Continuous Loop</span>
+                            </label>
+                            <div class="text-xs font-mono text-slate-400">
+                                Est. Duration: <span id="txDurationEst" class="text-sky-400 font-bold">0.0s</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Character & Symbol Highlight Display -->
+                <div class="bg-navy-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-xs font-mono uppercase tracking-wider text-slate-400">Live Transmission Monitor (Character Sync)</h3>
+                        <span id="txProgressText" class="text-xs font-mono text-sky-400">READY</span>
+                    </div>
+                    <div id="txVisualTokens" class="min-h-[96px] bg-navy-950 border border-slate-800/90 rounded-xl p-4 flex flex-wrap gap-2.5 items-center">
+                        <!-- Dynamically populated character cards -->
+                    </div>
+                </div>
+
+                <!-- Live Oscilloscope / ITU Timing Waveform Canvas -->
+                <div class="bg-navy-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div>
+                            <h3 class="text-xs font-mono uppercase tracking-wider text-slate-400">ITU-R Timing Diagram & Keying Envelope</h3>
+                            <p class="text-[11px] text-slate-500">Visualizes 1-unit Dit, 3-unit Dah, 1-unit Intra-char, 3-unit Inter-char, and 7-unit Word spacing</p>
+                        </div>
+                        <div class="flex items-center gap-3 text-[11px] font-mono">
+                            <span class="flex items-center gap-1 text-amber-400"><span class="w-2.5 h-2.5 bg-amber-400 inline-block rounded-xs"></span> Mark (Key Down)</span>
+                            <span class="flex items-center gap-1 text-slate-500"><span class="w-2.5 h-2.5 bg-slate-800 border border-slate-600 inline-block rounded-xs"></span> Space (Key Up)</span>
+                        </div>
+                    </div>
+                    <div class="w-full h-32 bg-navy-950 rounded-xl border border-slate-800 overflow-hidden relative">
+                        <canvas id="timingCanvas" class="w-full h-full block"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- VIEW 2: INTERACTIVE TELEGRAPH KEYER        -->
+            <!-- ========================================== -->
+            <section id="view-keyer" class="hidden space-y-6">
+                <div class="bg-navy-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+                        <div>
+                            <h2 class="text-base font-bold text-white flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                                Manual Telegraph Key & Real-Time Decoder
+                            </h2>
+                            <p class="text-xs text-slate-400">Key in Morse manually using touch/mouse or keyboard shortcuts. Decodes automatically based on your WPM setting.</p>
+                        </div>
+
+                        <!-- Keyer Mode Switcher: Straight Key vs Iambic Paddle -->
+                        <div class="inline-flex rounded-xl bg-navy-950 p-1 border border-slate-800">
+                            <button id="modeStraightBtn" onclick="setKeyerMode('straight')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 text-navy-950 transition">
+                                Straight Key
+                            </button>
+                            <button id="modePaddleBtn" onclick="setKeyerMode('paddle')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">
+                                Iambic Paddle
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Straight Key Interface -->
+                    <div id="straightKeyPanel" class="flex flex-col items-center justify-center py-6 bg-navy-950/60 rounded-2xl border border-slate-800/80 mb-5">
+                        <button id="straightKeyBtn" 
+                            class="telegraph-key-btn w-44 h-44 rounded-full bg-gradient-to-b from-slate-700 via-slate-800 to-slate-900 border-4 border-slate-600 shadow-[0_10px_25px_rgba(0,0,0,0.8),inset_0_2px_4px_rgba(255,255,255,0.2)] flex flex-col items-center justify-center cursor-pointer focus:outline-none group">
+                            <div class="w-28 h-28 rounded-full bg-gradient-to-b from-amber-500 to-amber-700 border-2 border-amber-300/50 shadow-inner flex flex-col items-center justify-center group-hover:from-amber-400 group-hover:to-amber-600 transition-colors">
+                                <span class="font-mono font-bold text-navy-950 text-sm tracking-wider">KEY DOWN</span>
+                                <span class="font-mono text-[10px] text-navy-900 font-semibold mt-0.5">[SPACEBAR]</span>
+                            </div>
+                        </button>
+                        <p class="text-xs text-slate-400 mt-4 text-center max-w-md">
+                            Hold <kbd class="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded text-slate-200 font-mono">Spacebar</kbd> or press & hold the brass knob. <br>
+                            <span class="text-slate-500">Short press (&lt; 2 units) = Dit (·) &nbsp;|&nbsp; Long press (≥ 2 units) = Dah (−)</span>
+                        </p>
+                    </div>
+
+                    <!-- Iambic Twin-Paddle Interface -->
+                    <div id="paddleKeyPanel" class="hidden flex-col items-center justify-center py-6 bg-navy-950/60 rounded-2xl border border-slate-800/80 mb-5">
+                        <div class="grid grid-cols-2 gap-4 w-full max-w-md px-4">
+                            <!-- Left Paddle: DIT -->
+                            <button id="ditPaddleBtn" 
+                                class="telegraph-key-btn h-36 rounded-2xl bg-gradient-to-b from-sky-500 to-sky-700 border-2 border-sky-300/50 shadow-lg flex flex-col items-center justify-center cursor-pointer focus:outline-none">
+                                <span class="text-3xl font-bold text-navy-950">·</span>
+                                <span class="font-mono font-bold text-navy-950 text-sm mt-1">DIT PADDLE</span>
+                                <span class="font-mono text-[11px] text-navy-900 mt-0.5">[Left Arrow ←]</span>
+                            </button>
+                            <!-- Right Paddle: DAH -->
+                            <button id="dahPaddleBtn" 
+                                class="telegraph-key-btn h-36 rounded-2xl bg-gradient-to-b from-amber-500 to-amber-700 border-2 border-amber-300/50 shadow-lg flex flex-col items-center justify-center cursor-pointer focus:outline-none">
+                                <span class="text-3xl font-bold text-navy-950">−</span>
+                                <span class="font-mono font-bold text-navy-950 text-sm mt-1">DAH PADDLE</span>
+                                <span class="font-mono text-[11px] text-navy-900 mt-0.5">[Right Arrow →]</span>
+                            </button>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-4 text-center max-w-md">
+                            Hold <kbd class="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded text-slate-200 font-mono">←</kbd> for automatic continuous dits, or <kbd class="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded text-slate-200 font-mono">→</kbd> for automatic dahs at exact ITU timing.
+                        </p>
+                    </div>
+
+                    <!-- Real-time Decoded Output & Timing Telemetry -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <!-- Decoded Text Box -->
+                        <div class="md:col-span-2 bg-navy-950 border border-slate-800 rounded-xl p-4 flex flex-col justify-between">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-mono uppercase tracking-wider text-slate-400">Decoded Plaintext Output</span>
+                                <button onclick="clearKeyerOutput()" class="text-xs font-mono text-rose-400 hover:text-rose-300 bg-rose-500/10 px-2.5 py-1 rounded border border-rose-500/20">Clear Tape</button>
+                            </div>
+                            <div id="keyerDecodedText" class="font-mono text-2xl text-emerald-400 tracking-wider min-h-[48px] break-all">
+                                <span class="text-slate-600 text-base">Start keying to decode...</span>
+                            </div>
+                            <div class="mt-3 pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs font-mono">
+                                <span class="text-slate-400">Current Buffer: <span id="keyerCurrentBuffer" class="text-amber-400 font-bold text-base tracking-widest ml-1">_</span></span>
+                                <span class="text-slate-500">Auto-space after 3 units</span>
+                            </div>
+                        </div>
+
+                        <!-- Student Timing Accuracy Telemetry -->
+                        <div class="bg-navy-950 border border-slate-800 rounded-xl p-4 flex flex-col justify-between">
+                            <span class="text-xs font-mono uppercase tracking-wider text-slate-400 mb-2">Keying Telemetry</span>
+                            <div class="space-y-2 text-xs font-mono">
+                                <div class="flex justify-between">
+                                    <span class="text-slate-400">Last Element:</span>
+                                    <span id="telemetryLastElem" class="text-white font-bold">--</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-slate-400">Measured Pulse:</span>
+                                    <span id="telemetryDuration" class="text-sky-400">-- ms</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-slate-400">Target Dit / Dah:</span>
+                                    <span id="telemetryTarget" class="text-slate-300">100 / 300 ms</span>
+                                </div>
+                                <div class="pt-1 border-t border-slate-800">
+                                    <div class="flex justify-between mb-1">
+                                        <span class="text-slate-400">Ratio Accuracy:</span>
+                                        <span id="telemetryAccuracy" class="text-emerald-400 font-bold">--%</span>
+                                    </div>
+                                    <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                                        <div id="telemetryBar" class="bg-emerald-400 h-full w-0 transition-all duration-200"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- VIEW 3: RECEPTION & DECODING DRILL (QUIZ)  -->
+            <!-- ========================================== -->
+            <section id="view-drill" class="hidden space-y-6">
+                <div class="bg-navy-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-5 pb-4 border-b border-slate-800">
+                        <div>
+                            <h2 class="text-base font-bold text-white flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                                Copy & Reception Assessment Drill
+                            </h2>
+                            <p class="text-xs text-slate-400">Simulate ship-to-shore radio or Aldis lamp reception. Listen/watch carefully and transcribe the message.</p>
+                        </div>
+
+                        <!-- Score & Streak Badges -->
+                        <div class="flex items-center gap-3">
+                            <div class="bg-navy-950 border border-slate-800 px-3 py-1.5 rounded-xl text-center">
+                                <div class="text-[10px] font-mono text-slate-400 uppercase">Score</div>
+                                <div id="drillScore" class="font-mono font-bold text-sky-400 text-sm">0 / 0</div>
+                            </div>
+                            <div class="bg-navy-950 border border-slate-800 px-3 py-1.5 rounded-xl text-center">
+                                <div class="text-[10px] font-mono text-slate-400 uppercase">Streak</div>
+                                <div id="drillStreak" class="font-mono font-bold text-amber-400 text-sm">0 🔥</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Drill Configuration Bar -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+                        <div>
+                            <label class="block text-xs font-mono uppercase text-slate-400 mb-1.5">1. Curriculum Module</label>
+                            <select id="drillCategory" onchange="generateNewDrill(false)" class="w-full bg-navy-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-sky-400 outline-none">
+                                <option value="letters">Single Letters (A–Z)</option>
+                                <option value="numbers">Numerals & Figures (0–9)</option>
+                                <option value="prosigns">Maritime Prosigns (AR, SK, BT, KN, SOS)</option>
+                                <option value="qcodes">Maritime Q-Codes (QTH, QSL, QRM, QRT, QRZ)</option>
+                                <option value="callsigns">Ship & Coast Callsigns (e.g., VR2HK, GKA)</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-mono uppercase text-slate-400 mb-1.5">2. Signaling Channel Mode</label>
+                            <div class="grid grid-cols-3 gap-1.5 bg-navy-950 p-1 rounded-xl border border-slate-800">
+                                <button onclick="setDrillChannel('both')" id="ch-both" class="drill-ch-btn py-1.5 px-2 rounded-lg text-xs font-semibold bg-sky-500 text-navy-950 transition">Audio + Lamp</button>
+                                <button onclick="setDrillChannel('audio')" id="ch-audio" class="drill-ch-btn py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">Radio (Audio)</button>
+                                <button onclick="setDrillChannel('lamp')" id="ch-lamp" class="drill-ch-btn py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">Aldis (Light)</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Drill Execution Area -->
+                    <div class="bg-navy-950 border border-slate-800 rounded-2xl p-6 text-center space-y-5">
+                        <div class="flex flex-wrap items-center justify-center gap-3">
+                            <button onclick="playCurrentDrill()" id="drillPlayBtn" class="px-6 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-bold text-sm flex items-center gap-2 shadow-lg shadow-emerald-500/20 transition cursor-pointer">
+                                <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                                <span id="drillPlayBtnText">Transmit Challenge</span>
+                            </button>
+                            <button onclick="generateNewDrill(true)" class="px-4 py-3 rounded-xl bg-navy-800 hover:bg-navy-700 text-slate-200 font-semibold text-sm border border-slate-700 transition cursor-pointer">
+                                Skip / New Challenge
+                            </button>
+                        </div>
+
+                        <!-- Student Answer Input -->
+                        <form onsubmit="checkDrillAnswer(event)" class="max-w-md mx-auto">
+                            <label class="block text-xs font-mono text-slate-400 mb-2">Enter Received Characters (Type prosigns without brackets, e.g., AR):</label>
+                            <div class="flex gap-2">
+                                <input type="text" id="drillAnswerInput" autocomplete="off" spellcheck="false" class="flex-1 bg-navy-900 border border-slate-700 focus:border-sky-400 rounded-xl px-4 py-3 font-mono text-lg text-center text-white uppercase tracking-widest outline-none" placeholder="YOUR COPY...">
+                                <button type="submit" class="px-5 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-navy-950 font-bold text-sm transition cursor-pointer">
+                                    Verify
+                                </button>
+                            </div>
+                        </form>
+
+                        <!-- Feedback Banner -->
+                        <div id="drillFeedback" class="hidden max-w-md mx-auto p-3.5 rounded-xl font-mono text-sm"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- VIEW 4: ITU REFERENCE & TIMING GUIDE       -->
+            <!-- ========================================== -->
+            <section id="view-reference" class="hidden space-y-6">
+                <!-- ITU Timing Visual Architecture Card -->
+                <div class="bg-navy-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+                    <h2 class="text-base font-bold text-white mb-1">ITU-R M.1677 Standard Timing Architecture</h2>
+                    <p class="text-xs text-slate-400 mb-4">All Morse timing is derived mathematically from the fundamental unit duration (<code class="text-sky-400">T_dit = 1200 / WPM</code> milliseconds, based on the standard calibration word <strong>"PARIS"</strong> = 50 units).</p>
+                    
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-center font-mono">
+                        <div class="bg-navy-950 border border-slate-800 p-3 rounded-xl">
+                            <div class="text-amber-400 font-bold text-lg">1 Unit</div>
+                            <div class="text-xs text-white font-semibold mt-0.5">Dit ( · )</div>
+                            <div class="text-[10px] text-slate-500 mt-1">Base pulse duration</div>
+                        </div>
+                        <div class="bg-navy-950 border border-slate-800 p-3 rounded-xl">
+                            <div class="text-amber-400 font-bold text-lg">3 Units</div>
+                            <div class="text-xs text-white font-semibold mt-0.5">Dah ( − )</div>
+                            <div class="text-[10px] text-slate-500 mt-1">3 × Dit duration</div>
+                        </div>
+                        <div class="bg-navy-950 border border-slate-800 p-3 rounded-xl">
+                            <div class="text-sky-400 font-bold text-lg">1 Unit</div>
+                            <div class="text-xs text-white font-semibold mt-0.5">Intra-Char Gap</div>
+                            <div class="text-[10px] text-slate-500 mt-1">Between dits & dahs</div>
+                        </div>
+                        <div class="bg-navy-950 border border-slate-800 p-3 rounded-xl">
+                            <div class="text-sky-400 font-bold text-lg">3 Units</div>
+                            <div class="text-xs text-white font-semibold mt-0.5">Letter Space</div>
+                            <div class="text-[10px] text-slate-500 mt-1">Between characters</div>
+                        </div>
+                        <div class="col-span-2 sm:col-span-1 bg-navy-950 border border-slate-800 p-3 rounded-xl">
+                            <div class="text-emerald-400 font-bold text-lg">7 Units</div>
+                            <div class="text-xs text-white font-semibold mt-0.5">Word Space</div>
+                            <div class="text-[10px] text-slate-500 mt-1">Between words</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Interactive Click-to-Audition ITU Character Matrix -->
+                <div class="bg-navy-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-5">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h3 class="text-base font-bold text-white">Interactive ITU-R Character & Prosign Matrix</h3>
+                            <p class="text-xs text-slate-400">Click any tile to audition its CW tone and flash the Aldis Signal Lamp.</p>
+                        </div>
+                    </div>
+
+                    <!-- Letters A-Z -->
+                    <div>
+                        <h4 class="text-xs font-mono uppercase tracking-wider text-sky-400 mb-2.5">International Alphabet (A–Z)</h4>
+                        <div id="refLettersGrid" class="grid grid-cols-3 sm:grid-cols-6 md:grid-cols-7 gap-2"></div>
+                    </div>
+
+                    <!-- Numerals 0-9 -->
+                    <div>
+                        <h4 class="text-xs font-mono uppercase tracking-wider text-amber-400 mb-2.5">Numerals (0–9)</h4>
+                        <div id="refNumbersGrid" class="grid grid-cols-5 sm:grid-cols-10 gap-2"></div>
+                    </div>
+
+                    <!-- Punctuation & Maritime Prosigns -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div>
+                            <h4 class="text-xs font-mono uppercase tracking-wider text-emerald-400 mb-2.5">Standard Punctuation</h4>
+                            <div id="refPunctGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-2"></div>
+                        </div>
+                        <div>
+                            <h4 class="text-xs font-mono uppercase tracking-wider text-rose-400 mb-2.5">Maritime & Radio Prosigns</h4>
+                            <div id="refProsignsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- RIGHT SIDEBAR: ALDIS SIGNAL LAMP & LIVE TELEMETRY CONSOLE (4 Cols) -->
+        <aside class="lg:col-span-4 flex flex-col gap-6">
+            
+            <!-- Aldis Visual Signal Lamp Unit -->
+            <div class="bg-navy-900 border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-col items-center">
+                <div class="w-full flex items-center justify-between mb-4">
+                    <div class="flex items-center gap-2">
+                        <span id="txStatusLed" class="w-2.5 h-2.5 rounded-full bg-slate-600 transition-colors"></span>
+                        <h2 class="text-sm font-bold text-white uppercase tracking-wider font-mono">Aldis Signal Lamp</h2>
+                    </div>
+                    <span id="lampModeBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-navy-950 text-slate-400 border border-slate-800">STANDBY</span>
+                </div>
+
+                <!-- Signal Lamp Housing -->
+                <div class="relative w-52 h-52 rounded-full bg-navy-950 border-8 border-slate-800 shadow-2xl flex items-center justify-center my-2">
+                    <!-- Crosshair / Shutter Louver Rings -->
+                    <div class="absolute inset-3 rounded-full border border-slate-700/50 pointer-events-none"></div>
+                    <div class="absolute inset-8 rounded-full border border-slate-700/40 pointer-events-none"></div>
+                    <!-- Glowing Bulb Core -->
+                    <div id="aldisLampBulb" class="w-36 h-36 rounded-full aldis-lamp-off transition-all duration-75 flex items-center justify-center">
+                        <span id="lampSymbolOverlay" class="font-mono font-bold text-2xl text-navy-950/80 select-none"></span>
+                    </div>
+                </div>
+
+                <!-- Active Symbol Readout -->
+                <div class="w-full mt-4 bg-navy-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between font-mono">
+                    <div>
+                        <div class="text-[10px] text-slate-500 uppercase">Current Char</div>
+                        <div id="liveCharDisplay" class="text-xl font-bold text-white">--</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-[10px] text-slate-500 uppercase">Morse Pattern</div>
+                        <div id="liveMorseDisplay" class="text-xl font-bold text-amber-400 tracking-widest">--</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Maritime Procedure & Instructor Quick-Notes Card -->
+            <div class="bg-navy-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-3">
+                <h3 class="text-xs font-mono uppercase tracking-wider text-sky-400 flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    Maritime Operating Notes
+                </h3>
+                <ul class="text-xs text-slate-300 space-y-2.5 leading-relaxed">
+                    <li class="flex items-start gap-2">
+                        <span class="text-amber-400 font-mono font-bold mt-0.5">•</span>
+                        <span><strong>Visual Signaling (Aldis Lamp):</strong> Used at sea when radio silence is imposed or GMDSS equipment fails. Typically keyed at <strong>8–12 WPM</strong> for optical legibility.</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <span class="text-sky-400 font-mono font-bold mt-0.5">•</span>
+                        <span><strong>Farnsworth Method:</strong> Characters are sent at full target speed (e.g., 15 WPM) so students learn the acoustic rhythm rather than counting dots, while inter-character gaps are stretched.</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <span class="text-emerald-400 font-mono font-bold mt-0.5">•</span>
+                        <span><strong>Prosigns:</strong> Sent as a single continuous character without the normal 3-unit pause between letters (e.g., <code class="text-amber-400">&lt;AR&gt;</code> = <code class="text-slate-200">·−·−·</code> End of Message).</span>
+                    </li>
+                </ul>
+            </div>
+
+        </aside>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-800/80 bg-navy-900/50 py-4 px-4 text-center text-xs text-slate-500">
+        ITU-R M.1677-1 International Morse Code Training Console • Designed for Higher Diploma Maritime & Telecommunications Labs
+    </footer>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. ITU-R M.1677 MORSE CODE DICTIONARY & PROSIGNS
+         * ============================================================================
+         */
+        const MORSE_DICT = {
+            // Alphabet
+            'A': '.-',    'B': '-...',  'C': '-.-.',  'D': '-..',   'E': '.',
+            'F': '..-.',  'G': '--.',   'H': '....',  'I': '..',    'J': '.---',
+            'K': '-.-',   'L': '.-..',  'M': '--',    'N': '-.',    'O': '---',
+            'P': '.--.',  'Q': '--.-',  'R': '.-.',   'S': '...',   'T': '-',
+            'U': '..-',   'V': '...-',  'W': '.--',   'X': '-..-',  'Y': '-.--',
+            'Z': '--..',
+            // Numerals
+            '0': '-----', '1': '.----', '2': '..---', '3': '...--', '4': '....-',
+            '5': '.....', '6': '-....', '7': '--...', '8': '---..', '9': '----.',
+            // Punctuation
+            '.': '.-.-.-', ',': '--..--', '?': '..--..', '/': '-..-.',
+            '-': '-....-', '=': '-...-',  '@': '.--.-.', '!': '-.-.--',
+            // Prosigns (Represented internally with angle brackets)
+            '<AR>': '.-.-.',   // End of message
+            '<SK>': '...-.-',  // End of contact / Clear
+            '<BT>': '-...-',   // Break / New paragraph
+            '<KN>': '-.--.',   // Invite specific station to transmit
+            '<AS>': '.-...',   // Wait / Stand by
+            '<SOS>': '...---...' // Distress signal
+        };
+
+        // Reverse lookup map for decoding keyed input
+        const REVERSE_MORSE = {};
+        for (const [char, code] of Object.entries(MORSE_DICT)) {
+            REVERSE_MORSE[code] = char;
+        }
+
+        const PROSIGN_DESCRIPTIONS = {
+            '<AR>': 'End of Message',
+            '<SK>': 'End of Work / Clear',
+            '<BT>': 'Break / Separator',
+            '<KN>': 'Go Ahead (Specific)',
+            '<AS>': 'Wait / Stand By',
+            '<SOS>': 'Distress Signal'
+        };
+
+        /**
+         * ============================================================================
+         * 2. WEB AUDIO API CW OSCILLATOR (CLICK-FREE ENVELOPE)
+         * ============================================================================
+         */
+        let audioCtx = null;
+        let oscillator = null;
+        let gainNode = null;
+        let isToneActive = false;
+
+        // Global Transceiver Parameters
+        const state = {
+            wpm: 12,
+            farnsworthEnabled: false,
+            farnsworthWpm: 8,
+            frequency: 700,
+            volume: 0.75,
+            activeTab: 'transmitter'
+        };
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContextClass();
+
+                oscillator = audioCtx.createOscillator();
+                gainNode = audioCtx.createGain();
+
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(state.frequency, audioCtx.currentTime);
+
+                // Initialize gain at 0 to prevent pops
+                gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+
+                oscillator.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                oscillator.start();
+
+                const dot = document.getElementById('audioDotMobile');
+                if (dot) {
+                    dot.classList.remove('bg-amber-400', 'animate-pulse');
+                    dot.classList.add('bg-emerald-400');
+                }
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        /**
+         * Turns on/off CW tone and Aldis Signal Lamp smoothly using a 5ms raised-cosine/exponential ramp
+         * to prevent speaker clicks/key-clicks.
+         */
+        function setSignalState(active, options = { audio: true, lamp: true, symbol: '' }) {
+            const { audio = true, lamp = true, symbol = '' } = options;
+
+            if (audio) {
+                initAudio();
+                const now = audioCtx.currentTime;
+                gainNode.gain.cancelScheduledValues(now);
+                if (active) {
+                    gainNode.gain.setValueAtTime(gainNode.gain.value, now);
+                    gainNode.gain.linearRampToValueAtTime(state.volume * 0.4, now + 0.006);
+                } else {
+                    gainNode.gain.setValueAtTime(gainNode.gain.value, now);
+                    gainNode.gain.linearRampToValueAtTime(0.0001, now + 0.006);
+                    gainNode.gain.setValueAtTime(0, now + 0.007);
+                }
+            }
+
+            if (lamp) {
+                const bulb = document.getElementById('aldisLampBulb');
+                const statusLed = document.getElementById('txStatusLed');
+                const modeBadge = document.getElementById('lampModeBadge');
+                const overlay = document.getElementById('lampSymbolOverlay');
+
+                if (active) {
+                    bulb.classList.remove('aldis-lamp-off');
+                    bulb.classList.add('aldis-lamp-on');
+                    statusLed.classList.remove('bg-slate-600');
+                    statusLed.classList.add('bg-amber-400', 'shadow-[0_0_8px_#fbbf24]');
+                    modeBadge.textContent = 'KEY DOWN';
+                    modeBadge.classList.add('text-amber-400', 'border-amber-500/40');
+                    overlay.textContent = symbol;
+                } else {
+                    bulb.classList.remove('aldis-lamp-on');
+                    bulb.classList.add('aldis-lamp-off');
+                    statusLed.classList.remove('bg-amber-400', 'shadow-[0_0_8px_#fbbf24]');
+                    statusLed.classList.add('bg-slate-600');
+                    modeBadge.textContent = 'STANDBY';
+                    modeBadge.classList.remove('text-amber-400', 'border-amber-500/40');
+                    overlay.textContent = '';
+                }
+            }
+
+            isToneActive = active;
+        }
+
+        // Calculate standard ITU unit times in milliseconds
+        function getTimingUnits() {
+            const ditMs = Math.round(1200 / state.wpm);
+            const dahMs = ditMs * 3;
+            const intraGapMs = ditMs;
+
+            // Farnsworth stretches inter-character and word spacing
+            const effectiveSpaceWpm = (state.farnsworthEnabled && state.farnsworthWpm < state.wpm)
+                ? state.farnsworthWpm
+                : state.wpm;
+            const spaceUnitMs = Math.round(1200 / effectiveSpaceWpm);
+
+            const charGapMs = spaceUnitMs * 3;
+            const wordGapMs = spaceUnitMs * 7;
+
+            return { ditMs, dahMs, intraGapMs, charGapMs, wordGapMs };
+        }
+
+        /**
+         * ============================================================================
+         * 3. GLOBAL CONTROLS & TAB NAVIGATION
+         * ============================================================================
+         */
+        function updateGlobalControlsUI() {
+            const { ditMs, dahMs } = getTimingUnits();
+            document.getElementById('wpmDisplay').textContent = `${state.wpm} WPM`;
+            document.getElementById('ditMsDisplay').textContent = ditMs;
+            document.getElementById('freqDisplay').textContent = `${state.frequency} Hz`;
+            document.getElementById('volDisplay').textContent = `${Math.round(state.volume * 100)}%`;
+
+            const targetEl = document.getElementById('telemetryTarget');
+            if (targetEl) targetEl.textContent = `${ditMs} / ${dahMs} ms`;
+
+            const fSlider = document.getElementById('farnsworthSlider');
+            const fDisplay = document.getElementById('farnsworthDisplay');
+            if (state.farnsworthEnabled) {
+                fSlider.disabled = false;
+                fSlider.classList.remove('opacity-40');
+                fDisplay.textContent = `Spacing: ${state.farnsworthWpm} WPM`;
+                fDisplay.classList.add('text-sky-400');
+            } else {
+                fSlider.disabled = true;
+                fSlider.classList.add('opacity-40');
+                fDisplay.textContent = 'Standard Spacing';
+                fDisplay.classList.remove('text-sky-400');
+            }
+
+            if (oscillator && audioCtx) {
+                oscillator.frequency.setValueAtTime(state.frequency, audioCtx.currentTime);
+            }
+
+            if (state.activeTab === 'transmitter') {
+                prepareTxTokens();
+            }
+        }
+
+        document.getElementById('wpmSlider').addEventListener('input', (e) => {
+            state.wpm = parseInt(e.target.value, 10);
+            updateGlobalControlsUI();
+        });
+
+        document.getElementById('farnsworthToggle').addEventListener('change', (e) => {
+            state.farnsworthEnabled = e.target.checked;
+            updateGlobalControlsUI();
+        });
+
+        document.getElementById('farnsworthSlider').addEventListener('input', (e) => {
+            state.farnsworthWpm = parseInt(e.target.value, 10);
+            updateGlobalControlsUI();
+        });
+
+        document.getElementById('freqSlider').addEventListener('input', (e) => {
+            state.frequency = parseInt(e.target.value, 10);
+            updateGlobalControlsUI();
+        });
+
+        document.getElementById('volSlider').addEventListener('input', (e) => {
+            state.volume = parseInt(e.target.value, 10) / 100;
+            updateGlobalControlsUI();
+        });
+
+        function switchTab(tabId) {
+            // Stop any active transmissions or drills when switching tabs
+            stopTransmission();
+            stopIambicPaddle();
+            setSignalState(false);
+
+            state.activeTab = tabId;
+
+            // Update tab button styles
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('border-sky-400', 'text-sky-400');
+                btn.classList.add('border-transparent', 'text-slate-400');
+            });
+            const activeBtn = document.getElementById(`tab-${tabId}`);
+            activeBtn.classList.remove('border-transparent', 'text-slate-400');
+            activeBtn.classList.add('border-sky-400', 'text-sky-400');
+
+            // Show selected view
+            ['transmitter', 'keyer', 'drill', 'reference'].forEach(view => {
+                const el = document.getElementById(`view-${view}`);
+                if (view === tabId) {
+                    el.classList.remove('hidden');
+                } else {
+                    el.classList.add('hidden');
+                }
+            });
+
+            if (tabId === 'transmitter') {
+                resizeTimingCanvas();
+                drawTimingWaveform();
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 4. TEXT-TO-MORSE TRANSMITTER (ENCODER & TIMING VISUALIZER)
+         * ============================================================================
+         */
+        let txTokens = [];       // Array of { char, morse, isSpace }
+        let txTimeline = [];     // Array of { state: 1|0, durationMs, tokenIndex, symbol, label }
+        let txState = 'stopped'; // 'stopped' | 'playing' | 'paused'
+        let txTimerId = null;
+        let txStepIndex = 0;
+
+        // Parse text including prosigns like <AR>, <SK>, <BT>, <SOS>
+        function parseTextToTokens(rawText) {
+            const clean = rawText.toUpperCase().trim().replace(/\s+/g, ' ');
+            const tokens = [];
+            let i = 0;
+
+            while (i < clean.length) {
+                if (clean[i] === ' ') {
+                    tokens.push({ char: '␣', morse: '/', isSpace: true });
+                    i++;
+                } else if (clean[i] === '<') {
+                    const closeIdx = clean.indexOf('>', i);
+                    if (closeIdx !== -1) {
+                        const prosign = clean.slice(i, closeIdx + 1);
+                        if (MORSE_DICT[prosign]) {
+                            tokens.push({ char: prosign, morse: MORSE_DICT[prosign], isSpace: false });
+                            i = closeIdx + 1;
+                            continue;
+                        }
+                    }
+                    // Fallback if not a valid prosign
+                    i++;
+                } else {
+                    const ch = clean[i];
+                    if (MORSE_DICT[ch]) {
+                        tokens.push({ char: ch, morse: MORSE_DICT[ch], isSpace: false });
+                    }
+                    i++;
+                }
+            }
+            return tokens;
+        }
+
+        function buildTxTimeline(tokens) {
+            const { ditMs, dahMs, intraGapMs, charGapMs, wordGapMs } = getTimingUnits();
+            const timeline = [];
+            let totalMs = 0;
+
+            tokens.forEach((tok, idx) => {
+                if (tok.isSpace) {
+                    // Word gap (replace previous inter-char gap if present, or add remaining)
+                    if (timeline.length > 0 && timeline[timeline.length - 1].state === 0) {
+                        const prev = timeline.pop();
+                        totalMs -= prev.durationMs;
+                    }
+                    timeline.push({ state: 0, durationMs: wordGapMs, tokenIndex: idx, symbol: '', label: 'Word Gap (7u)' });
+                    totalMs += wordGapMs;
+                } else {
+                    const symbols = tok.morse.split('');
+                    symbols.forEach((sym, sIdx) => {
+                        const dur = sym === '.' ? ditMs : dahMs;
+                        const visualSym = sym === '.' ? '·' : '−';
+                        timeline.push({
+                            state: 1,
+                            durationMs: dur,
+                            tokenIndex: idx,
+                            symbol: visualSym,
+                            label: sym === '.' ? 'Dit (1u)' : 'Dah (3u)'
+                        });
+                        totalMs += dur;
+
+                        // Intra-character gap (between elements of the same character)
+                        if (sIdx < symbols.length - 1) {
+                            timeline.push({ state: 0, durationMs: intraGapMs, tokenIndex: idx, symbol: '', label: 'Intra-gap (1u)' });
+                            totalMs += intraGapMs;
+                        }
+                    });
+
+                    // Inter-character gap (if not the very last token)
+                    if (idx < tokens.length - 1 && !tokens[idx + 1].isSpace) {
+                        timeline.push({ state: 0, durationMs: charGapMs, tokenIndex: idx, symbol: '', label: 'Char Gap (3u)' });
+                        totalMs += charGapMs;
+                    }
+                }
+            });
+
+            return { timeline, totalMs };
+        }
+
+        function prepareTxTokens() {
+            const input = document.getElementById('txInput').value;
+            txTokens = parseTextToTokens(input);
+            const built = buildTxTimeline(txTokens);
+            txTimeline = built.timeline;
+
+            document.getElementById('txDurationEst').textContent = `${(built.totalMs / 1000).toFixed(1)}s`;
+
+            // Render character cards
+            const container = document.getElementById('txVisualTokens');
+            container.innerHTML = '';
+
+            if (txTokens.length === 0) {
+                container.innerHTML = '<span class="text-slate-500 font-mono text-sm">Enter text above to generate Morse encoding...</span>';
+                drawTimingWaveform();
+                return;
+            }
+
+            txTokens.forEach((tok, idx) => {
+                const card = document.createElement('div');
+                card.id = `tx-tok-${idx}`;
+                card.className = tok.isSpace
+                    ? 'px-2.5 py-2 rounded-lg bg-navy-900/50 border border-dashed border-slate-700 text-slate-500 font-mono text-xs flex flex-col items-center justify-center'
+                    : 'px-3 py-2 rounded-xl bg-navy-900 border border-slate-700/90 flex flex-col items-center min-w-[46px] transition-all duration-100';
+
+                const prettyMorse = tok.morse.replace(/\./g, '·').replace(/-/g, '−');
+                card.innerHTML = `
+                    <span class="text-sm font-bold ${tok.isSpace ? 'text-slate-500' : 'text-white'} font-mono">${tok.char}</span>
+                    <span class="text-xs font-mono ${tok.isSpace ? 'text-slate-600' : 'text-amber-400'} tracking-widest mt-0.5">${prettyMorse}</span>
+                `;
+                container.appendChild(card);
+            });
+
+            drawTimingWaveform();
+        }
+
+        function highlightTxToken(tokenIdx) {
+            txTokens.forEach((_, idx) => {
+                const el = document.getElementById(`tx-tok-${idx}`);
+                if (!el) return;
+                if (idx === tokenIdx) {
+                    el.classList.add('border-amber-400', 'bg-amber-500/15', 'scale-105', 'shadow-lg', 'shadow-amber-500/10');
+                    el.classList.remove('border-slate-700/90', 'bg-navy-900');
+                } else {
+                    el.classList.remove('border-amber-400', 'bg-amber-500/15', 'scale-105', 'shadow-lg', 'shadow-amber-500/10');
+                    el.classList.add('border-slate-700/90', 'bg-navy-900');
+                }
+            });
+
+            if (tokenIdx >= 0 && txTokens[tokenIdx]) {
+                const tok = txTokens[tokenIdx];
+                document.getElementById('liveCharDisplay').textContent = tok.isSpace ? 'SPACE' : tok.char;
+                document.getElementById('liveMorseDisplay').textContent = tok.morse.replace(/\./g, '·').replace(/-/g, '−');
+            } else {
+                document.getElementById('liveCharDisplay').textContent = '--';
+                document.getElementById('liveMorseDisplay').textContent = '--';
+            }
+        }
+
+        function startTransmission() {
+            initAudio();
+            if (txState === 'playing') return;
+
+            if (txState === 'stopped') {
+                prepareTxTokens();
+                if (txTimeline.length === 0) return;
+                txStepIndex = 0;
+            }
+
+            txState = 'playing';
+            document.getElementById('txPlayBtn').disabled = true;
+            document.getElementById('txPlayBtn').classList.add('opacity-50');
+            document.getElementById('txPauseBtn').disabled = false;
+            document.getElementById('txProgressText').textContent = 'TRANSMITTING...';
+            document.getElementById('txProgressText').classList.add('text-amber-400');
+
+            runTxStep();
+        }
+
+        function runTxStep() {
+            if (txState !== 'playing') return;
+
+            if (txStepIndex >= txTimeline.length) {
+                setSignalState(false);
+                if (document.getElementById('txLoopToggle').checked) {
+                    // Add a word gap before looping
+                    txStepIndex = 0;
+                    const { wordGapMs } = getTimingUnits();
+                    highlightTxToken(-1);
+                    txTimerId = setTimeout(runTxStep, wordGapMs);
+                } else {
+                    stopTransmission();
+                }
+                return;
+            }
+
+            const step = txTimeline[txStepIndex];
+            highlightTxToken(step.tokenIndex);
+            setSignalState(step.state === 1, { audio: true, lamp: true, symbol: step.symbol });
+            drawTimingWaveform(txStepIndex);
+
+            txStepIndex++;
+            txTimerId = setTimeout(runTxStep, step.durationMs);
+        }
+
+        function pauseTransmission() {
+            if (txState !== 'playing') return;
+            txState = 'paused';
+            clearTimeout(txTimerId);
+            setSignalState(false);
+            document.getElementById('txPlayBtn').disabled = false;
+            document.getElementById('txPlayBtn').classList.remove('opacity-50');
+            document.getElementById('txPauseBtn').disabled = true;
+            document.getElementById('txProgressText').textContent = 'PAUSED';
+        }
+
+        function stopTransmission() {
+            txState = 'stopped';
+            clearTimeout(txTimerId);
+            txStepIndex = 0;
+            setSignalState(false);
+            highlightTxToken(-1);
+            drawTimingWaveform(-1);
+
+            const playBtn = document.getElementById('txPlayBtn');
+            const pauseBtn = document.getElementById('txPauseBtn');
+            const progText = document.getElementById('txProgressText');
+            if (playBtn) {
+                playBtn.disabled = false;
+                playBtn.classList.remove('opacity-50');
+            }
+            if (pauseBtn) pauseBtn.disabled = true;
+            if (progText) {
+                progText.textContent = 'READY';
+                progText.classList.remove('text-amber-400');
+            }
+        }
+
+        function setTxPreset(text) {
+            stopTransmission();
+            document.getElementById('txInput').value = text;
+            prepareTxTokens();
+        }
+
+        function clearTxInput() {
+            stopTransmission();
+            document.getElementById('txInput').value = '';
+            prepareTxTokens();
+        }
+
+        document.getElementById('txInput').addEventListener('input', () => {
+            if (txState !== 'stopped') stopTransmission();
+            prepareTxTokens();
+        });
+
+        /**
+         * Canvas ITU Timing Diagram Renderer
+         */
+        function resizeTimingCanvas() {
+            const canvas = document.getElementById('timingCanvas');
+            if (!canvas) return;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width * (window.devicePixelRatio || 1);
+            canvas.height = rect.height * (window.devicePixelRatio || 1);
+        }
+
+        function drawTimingWaveform(activeStepIdx = -1) {
+            const canvas = document.getElementById('timingCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const dpr = window.devicePixelRatio || 1;
+            const w = canvas.width;
+            const h = canvas.height;
+
+            ctx.clearRect(0, 0, w, h);
+
+            // Draw subtle engineering grid
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 1 * dpr;
+            const gridStep = 24 * dpr;
+            for (let x = 0; x < w; x += gridStep) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, h);
+                ctx.stroke();
+            }
+
+            if (txTimeline.length === 0) return;
+
+            const { ditMs } = getTimingUnits();
+            const pxPerMs = (18 * dpr) / ditMs; // 1 dit unit = 18px
+            const highY = h * 0.28;
+            const lowY = h * 0.76;
+
+            // Calculate total width and auto-scroll offset so active step stays centered
+            let activeX = 0;
+            let cursorX = 20 * dpr;
+            for (let i = 0; i < txTimeline.length; i++) {
+                const segW = txTimeline[i].durationMs * pxPerMs;
+                if (i === activeStepIdx) {
+                    activeX = cursorX + segW / 2;
+                    break;
+                }
+                cursorX += segW;
+            }
+
+            let offsetX = 0;
+            if (activeStepIdx >= 0 && activeX > w * 0.5) {
+                offsetX = activeX - w * 0.5;
+            }
+
+            ctx.save();
+            ctx.translate(-offsetX, 0);
+
+            let x = 20 * dpr;
+            ctx.lineWidth = 2.5 * dpr;
+
+            txTimeline.forEach((step, idx) => {
+                const segW = step.durationMs * pxPerMs;
+                const y = step.state === 1 ? highY : lowY;
+                const isCurrent = idx === activeStepIdx;
+
+                // Fill pulse block for Mark (Key Down)
+                if (step.state === 1) {
+                    ctx.fillStyle = isCurrent ? 'rgba(251, 191, 36, 0.35)' : 'rgba(56, 189, 248, 0.14)';
+                    ctx.fillRect(x, highY, segW, lowY - highY);
+                }
+
+                // Draw square wave trace
+                ctx.strokeStyle = isCurrent ? '#fbbf24' : (step.state === 1 ? '#38bdf8' : '#475569');
+                ctx.beginPath();
+                if (idx > 0) {
+                    const prevY = txTimeline[idx - 1].state === 1 ? highY : lowY;
+                    ctx.moveTo(x, prevY);
+                    ctx.lineTo(x, y);
+                } else {
+                    ctx.moveTo(x, lowY);
+                    ctx.lineTo(x, y);
+                }
+                ctx.lineTo(x + segW, y);
+                ctx.stroke();
+
+                // Label dits and dahs above high pulses
+                if (step.state === 1 && segW > 12 * dpr) {
+                    ctx.fillStyle = isCurrent ? '#fde047' : '#94a3b8';
+                    ctx.font = `bold ${10 * dpr}px "JetBrains Mono", monospace`;
+                    ctx.textAlign = 'center';
+                    ctx.fillText(step.symbol === '·' ? '1u' : '3u', x + segW / 2, highY - 6 * dpr);
+                }
+
+                x += segW;
+            });
+
+            ctx.restore();
+        }
+
+        window.addEventListener('resize', () => {
+            if (state.activeTab === 'transmitter') {
+                resizeTimingCanvas();
+                drawTimingWaveform(txState === 'playing' ? txStepIndex - 1 : -1);
+            }
+        });
+
+        /**
+         * ============================================================================
+         * 5. INTERACTIVE TELEGRAPH KEYER (STRAIGHT KEY + IAMBIC PADDLE + DECODER)
+         * ============================================================================
+         */
+        let keyerMode = 'straight'; // 'straight' | 'paddle'
+        let keyDownTimestamp = 0;
+        let isManualKeyDown = false;
+        let currentMorseBuffer = '';
+        let decodedSentence = '';
+        let charDecodeTimer = null;
+        let wordSpaceTimer = null;
+
+        // Iambic paddle state
+        let paddleInterval = null;
+        let activePaddle = null; // 'dit' | 'dah' | null
+
+        function setKeyerMode(mode) {
+            keyerMode = mode;
+            stopIambicPaddle();
+            handleManualKeyUp();
+
+            const sBtn = document.getElementById('modeStraightBtn');
+            const pBtn = document.getElementById('modePaddleBtn');
+            const sPanel = document.getElementById('straightKeyPanel');
+            const pPanel = document.getElementById('paddleKeyPanel');
+
+            if (mode === 'straight') {
+                sBtn.classList.add('bg-sky-500', 'text-navy-950');
+                sBtn.classList.remove('text-slate-400');
+                pBtn.classList.remove('bg-sky-500', 'text-navy-950');
+                pBtn.classList.add('text-slate-400');
+                sPanel.classList.remove('hidden');
+                sPanel.classList.add('flex');
+                pPanel.classList.add('hidden');
+                pPanel.classList.remove('flex');
+            } else {
+                pBtn.classList.add('bg-sky-500', 'text-navy-950');
+                pBtn.classList.remove('text-slate-400');
+                sBtn.classList.remove('bg-sky-500', 'text-navy-950');
+                sBtn.classList.add('text-slate-400');
+                pPanel.classList.remove('hidden');
+                pPanel.classList.add('flex');
+                sPanel.classList.add('hidden');
+                sPanel.classList.remove('flex');
+            }
+        }
+
+        function handleManualKeyDown() {
+            if (isManualKeyDown) return;
+            initAudio();
+            isManualKeyDown = true;
+            keyDownTimestamp = performance.now();
+
+            clearTimeout(charDecodeTimer);
+            clearTimeout(wordSpaceTimer);
+
+            setSignalState(true, { audio: true, lamp: true, symbol: '' });
+            document.getElementById('straightKeyBtn').classList.add('telegraph-key-pressed');
+        }
+
+        function handleManualKeyUp() {
+            if (!isManualKeyDown) return;
+            isManualKeyDown = false;
+            const duration = Math.round(performance.now() - keyDownTimestamp);
+
+            setSignalState(false);
+            document.getElementById('straightKeyBtn').classList.remove('telegraph-key-pressed');
+
+            const { ditMs, dahMs, charGapMs, wordGapMs } = getTimingUnits();
+            // Threshold between dit (1u) and dah (3u) is 2 units
+            const threshold = ditMs * 2;
+            const isDit = duration < threshold;
+            const element = isDit ? '.' : '-';
+
+            // Update Telemetry Accuracy
+            const idealMs = isDit ? ditMs : dahMs;
+            const ratioError = Math.abs(duration - idealMs) / idealMs;
+            const accuracy = Math.max(0, Math.min(100, Math.round((1 - ratioError) * 100)));
+
+            document.getElementById('telemetryLastElem').textContent = isDit ? 'DIT ( · )' : 'DAH ( − )';
+            document.getElementById('telemetryDuration').textContent = `${duration} ms`;
+            document.getElementById('telemetryAccuracy').textContent = `${accuracy}%`;
+            const bar = document.getElementById('telemetryBar');
+            bar.style.width = `${accuracy}%`;
+            bar.className = `h-full transition-all duration-200 ${accuracy >= 75 ? 'bg-emerald-400' : (accuracy >= 50 ? 'bg-amber-400' : 'bg-rose-400')}`;
+
+            appendKeyedElement(element, charGapMs, wordGapMs);
+        }
+
+        function appendKeyedElement(element, charGapMs, wordGapMs) {
+            currentMorseBuffer += element;
+            updateKeyerDisplay();
+
+            clearTimeout(charDecodeTimer);
+            clearTimeout(wordSpaceTimer);
+
+            // Commit character after 3 units of silence (slightly forgiving 3.2x for human keying)
+            charDecodeTimer = setTimeout(() => {
+                commitBufferedCharacter();
+                // Add word space after 7 units total silence
+                wordSpaceTimer = setTimeout(() => {
+                    if (decodedSentence.length > 0 && !decodedSentence.endsWith(' ')) {
+                        decodedSentence += ' ';
+                        updateKeyerDisplay();
+                    }
+                }, wordGapMs - charGapMs);
+            }, charGapMs * 1.15);
+        }
+
+        function commitBufferedCharacter() {
+            if (!currentMorseBuffer) return;
+            const decoded = REVERSE_MORSE[currentMorseBuffer] || '';
+            decodedSentence += decoded;
+            document.getElementById('liveCharDisplay').textContent = decoded;
+            document.getElementById('liveMorseDisplay').textContent = currentMorseBuffer.replace(/\./g, '·').replace(/-/g, '−');
+            currentMorseBuffer = '';
+            updateKeyerDisplay();
+        }
+
+        function updateKeyerDisplay() {
+            const textEl = document.getElementById('keyerDecodedText');
+            const bufEl = document.getElementById('keyerCurrentBuffer');
+
+            if (decodedSentence.length === 0 && currentMorseBuffer.length === 0) {
+                textEl.innerHTML = '<span class="text-slate-600 text-base">Start keying to decode...</span>';
+            } else {
+                textEl.textContent = decodedSentence;
+            }
+
+            bufEl.textContent = currentMorseBuffer
+                ? currentMorseBuffer.replace(/\./g, '·').replace(/-/g, '−')
+                : '_';
+        }
+
+        function clearKeyerOutput() {
+            clearTimeout(charDecodeTimer);
+            clearTimeout(wordSpaceTimer);
+            currentMorseBuffer = '';
+            decodedSentence = '';
+            updateKeyerDisplay();
+            document.getElementById('telemetryLastElem').textContent = '--';
+            document.getElementById('telemetryDuration').textContent = '-- ms';
+            document.getElementById('telemetryAccuracy').textContent = '--%';
+            document.getElementById('telemetryBar').style.width = '0%';
+        }
+
+        // Straight key mouse & touch listeners
+        const straightBtn = document.getElementById('straightKeyBtn');
+        straightBtn.addEventListener('mousedown', (e) => { e.preventDefault(); handleManualKeyDown(); });
+        window.addEventListener('mouseup', () => { if (isManualKeyDown) handleManualKeyUp(); });
+        straightBtn.addEventListener('touchstart', (e) => { e.preventDefault(); handleManualKeyDown(); });
+        straightBtn.addEventListener('touchend', (e) => { e.preventDefault(); handleManualKeyUp(); });
+
+        // Iambic Paddle Logic (Auto-generates clean dits or dahs while held)
+        let paddleBusy = false;
+        function startIambicPaddle(type) {
+            initAudio();
+            activePaddle = type;
+            const btnId = type === 'dit' ? 'ditPaddleBtn' : 'dahPaddleBtn';
+            document.getElementById(btnId).classList.add('telegraph-key-pressed');
+            triggerNextPaddlePulse();
+        }
+
+        function stopIambicPaddle() {
+            activePaddle = null;
+            document.getElementById('ditPaddleBtn')?.classList.remove('telegraph-key-pressed');
+            document.getElementById('dahPaddleBtn')?.classList.remove('telegraph-key-pressed');
+        }
+
+        function triggerNextPaddlePulse() {
+            if (!activePaddle || paddleBusy) return;
+            paddleBusy = true;
+
+            clearTimeout(charDecodeTimer);
+            clearTimeout(wordSpaceTimer);
+
+            const { ditMs, dahMs, intraGapMs, charGapMs, wordGapMs } = getTimingUnits();
+            const isDit = activePaddle === 'dit';
+            const pulseMs = isDit ? ditMs : dahMs;
+            const sym = isDit ? '·' : '−';
+
+            setSignalState(true, { audio: true, lamp: true, symbol: sym });
+            document.getElementById('telemetryLastElem').textContent = isDit ? 'DIT (Auto)' : 'DAH (Auto)';
+            document.getElementById('telemetryDuration').textContent = `${pulseMs} ms`;
+            document.getElementById('telemetryAccuracy').textContent = '100%';
+            document.getElementById('telemetryBar').style.width = '100%';
+
+            setTimeout(() => {
+                setSignalState(false);
+                appendKeyedElement(isDit ? '.' : '-', charGapMs, wordGapMs);
+
+                setTimeout(() => {
+                    paddleBusy = false;
+                    if (activePaddle) {
+                        triggerNextPaddlePulse();
+                    }
+                }, intraGapMs);
+            }, pulseMs);
+        }
+
+        const ditPaddle = document.getElementById('ditPaddleBtn');
+        const dahPaddle = document.getElementById('dahPaddleBtn');
+
+        ditPaddle.addEventListener('mousedown', (e) => { e.preventDefault(); startIambicPaddle('dit'); });
+        ditPaddle.addEventListener('touchstart', (e) => { e.preventDefault(); startIambicPaddle('dit'); });
+        dahPaddle.addEventListener('mousedown', (e) => { e.preventDefault(); startIambicPaddle('dah'); });
+        dahPaddle.addEventListener('touchstart', (e) => { e.preventDefault(); startIambicPaddle('dah'); });
+        window.addEventListener('mouseup', stopIambicPaddle);
+        window.addEventListener('touchend', stopIambicPaddle);
+
+        // Keyboard shortcuts for Keyer tab (Spacebar = Straight Key, Left/Right Arrows = Iambic Paddle)
+        window.addEventListener('keydown', (e) => {
+            if (state.activeTab !== 'keyer') return;
+            if (e.repeat) return;
+
+            if (e.code === 'Space' && keyerMode === 'straight') {
+                e.preventDefault();
+                handleManualKeyDown();
+            } else if (e.code === 'ArrowLeft' && keyerMode === 'paddle') {
+                e.preventDefault();
+                startIambicPaddle('dit');
+            } else if (e.code === 'ArrowRight' && keyerMode === 'paddle') {
+                e.preventDefault();
+                startIambicPaddle('dah');
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (state.activeTab !== 'keyer') return;
+            if (e.code === 'Space' && keyerMode === 'straight') {
+                e.preventDefault();
+                handleManualKeyUp();
+            } else if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && keyerMode === 'paddle') {
+                e.preventDefault();
+                stopIambicPaddle();
+            }
+        });
+
+        /**
+         * ============================================================================
+         * 6. RECEPTION & DECODING DRILL (ASSESSMENT MODULE)
+         * ============================================================================
+         */
+        const DRILL_POOLS = {
+            letters: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''),
+            numbers: '0123456789'.split(''),
+            prosigns: ['<AR>', '<SK>', '<BT>', '<KN>', '<AS>', '<SOS>'],
+            qcodes: ['QTH', 'QSL', 'QRM', 'QRN', 'QRT', 'QRZ', 'QSO', 'QSY', 'QRV', 'QTR'],
+            callsigns: ['VR2HK', 'MSTI', 'GKA', 'W1AW', '9V1AA', 'JA1YVT', 'HL1Z', 'VK2MB']
+        };
+
+        let currentDrillTarget = 'K';
+        let drillChannel = 'both'; // 'both' | 'audio' | 'lamp'
+        let drillScore = { correct: 0, total: 0, streak: 0 };
+        let drillPlaying = false;
+        let drillTimeouts = [];
+
+        function setDrillChannel(ch) {
+            drillChannel = ch;
+            document.querySelectorAll('.drill-ch-btn').forEach(btn => {
+                btn.classList.remove('bg-sky-500', 'text-navy-950');
+                btn.classList.add('text-slate-400');
+            });
+            const active = document.getElementById(`ch-${ch}`);
+            active.classList.add('bg-sky-500', 'text-navy-950');
+            active.classList.remove('text-slate-400');
+        }
+
+        function generateNewDrill(autoPlay = false) {
+            stopDrillPlayback();
+            const cat = document.getElementById('drillCategory').value;
+            const pool = DRILL_POOLS[cat];
+            currentDrillTarget = pool[Math.floor(Math.random() * pool.length)];
+
+            document.getElementById('drillAnswerInput').value = '';
+            document.getElementById('drillFeedback').classList.add('hidden');
+            document.getElementById('liveCharDisplay').textContent = '?';
+            document.getElementById('liveMorseDisplay').textContent = 'HIDDEN';
+
+            if (autoPlay) {
+                playCurrentDrill();
+            }
+        }
+
+        function stopDrillPlayback() {
+            drillPlaying = false;
+            drillTimeouts.forEach(id => clearTimeout(id));
+            drillTimeouts = [];
+            setSignalState(false);
+            const btnText = document.getElementById('drillPlayBtnText');
+            if (btnText) btnText.textContent = 'Transmit Challenge';
+        }
+
+        function playCurrentDrill() {
+            initAudio();
+            stopDrillPlayback();
+            drillPlaying = true;
+            document.getElementById('drillPlayBtnText').textContent = 'Transmitting...';
+            document.getElementById('drillAnswerInput').focus();
+
+            const tokens = parseTextToTokens(currentDrillTarget);
+            const { timeline } = buildTxTimeline(tokens);
+
+            const useAudio = drillChannel === 'both' || drillChannel === 'audio';
+            const useLamp = drillChannel === 'both' || drillChannel === 'lamp';
+
+            let elapsed = 150; // short lead-in
+            timeline.forEach(step => {
+                const tId = setTimeout(() => {
+                    setSignalState(step.state === 1, {
+                        audio: useAudio,
+                        lamp: useLamp,
+                        symbol: useLamp ? step.symbol : ''
+                    });
+                }, elapsed);
+                drillTimeouts.push(tId);
+                elapsed += step.durationMs;
+            });
+
+            const endId = setTimeout(() => {
+                stopDrillPlayback();
+                document.getElementById('drillPlayBtnText').textContent = 'Replay Challenge';
+            }, elapsed + 50);
+            drillTimeouts.push(endId);
+        }
+
+        function checkDrillAnswer(e) {
+            e.preventDefault();
+            const inputEl = document.getElementById('drillAnswerInput');
+            const userAns = inputEl.value.toUpperCase().trim().replace(/[<>]/g, '');
+            if (!userAns) return;
+
+            const cleanTarget = currentDrillTarget.replace(/[<>]/g, '');
+            const isCorrect = userAns === cleanTarget;
+
+            drillScore.total++;
+            if (isCorrect) {
+                drillScore.correct++;
+                drillScore.streak++;
+            } else {
+                drillScore.streak = 0;
+            }
+
+            document.getElementById('drillScore').textContent = `${drillScore.correct} / ${drillScore.total}`;
+            document.getElementById('drillStreak').textContent = `${drillScore.streak} 🔥`;
+
+            // Reveal target in console
+            const tokens = parseTextToTokens(currentDrillTarget);
+            const morseStr = tokens.map(t => t.morse.replace(/\./g, '·').replace(/-/g, '−')).join(' ');
+            document.getElementById('liveCharDisplay').textContent = currentDrillTarget;
+            document.getElementById('liveMorseDisplay').textContent = morseStr;
+
+            const fb = document.getElementById('drillFeedback');
+            fb.classList.remove('hidden', 'bg-emerald-500/15', 'text-emerald-400', 'border-emerald-500/30', 'bg-rose-500/15', 'text-rose-400', 'border-rose-500/30');
+
+            if (isCorrect) {
+                fb.classList.add('bg-emerald-500/15', 'text-emerald-400', 'border', 'border-emerald-500/30');
+                fb.innerHTML = `✓ <strong>CORRECT COPY!</strong> &nbsp; ${currentDrillTarget} (<span class="tracking-widest">${morseStr}</span>)`;
+                setTimeout(() => generateNewDrill(true), 1300);
+            } else {
+                fb.classList.add('bg-rose-500/15', 'text-rose-400', 'border', 'border-rose-500/30');
+                fb.innerHTML = `✗ <strong>MISCOPY.</strong> You entered "${userAns}". Correct: <strong>${currentDrillTarget}</strong> (<span class="tracking-widest">${morseStr}</span>)`;
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 7. INTERACTIVE ITU REFERENCE MATRIX
+         * ============================================================================
+         */
+        let auditionTimeouts = [];
+        function auditionSingleItem(label, morseCode) {
+            initAudio();
+            auditionTimeouts.forEach(id => clearTimeout(id));
+            auditionTimeouts = [];
+            setSignalState(false);
+
+            const prettyMorse = morseCode.replace(/\./g, '·').replace(/-/g, '−');
+            document.getElementById('liveCharDisplay').textContent = label;
+            document.getElementById('liveMorseDisplay').textContent = prettyMorse;
+
+            const { ditMs, dahMs, intraGapMs } = getTimingUnits();
+            let elapsed = 0;
+
+            morseCode.split('').forEach((sym, idx) => {
+                const dur = sym === '.' ? ditMs : dahMs;
+                const visualSym = sym === '.' ? '·' : '−';
+
+                auditionTimeouts.push(setTimeout(() => {
+                    setSignalState(true, { audio: true, lamp: true, symbol: visualSym });
+                }, elapsed));
+
+                elapsed += dur;
+
+                auditionTimeouts.push(setTimeout(() => {
+                    setSignalState(false);
+                }, elapsed));
+
+                if (idx < morseCode.length - 1) {
+                    elapsed += intraGapMs;
+                }
+            });
+        }
+
+        function buildReferenceGrids() {
+            const lettersGrid = document.getElementById('refLettersGrid');
+            const numbersGrid = document.getElementById('refNumbersGrid');
+            const punctGrid = document.getElementById('refPunctGrid');
+            const prosignsGrid = document.getElementById('refProsignsGrid');
+
+            const createTile = (char, code, subtext = '') => {
+                const pretty = code.replace(/\./g, '·').replace(/-/g, '−');
+                const btn = document.createElement('button');
+                btn.className = 'bg-navy-950 hover:bg-navy-800 border border-slate-800 hover:border-sky-400 rounded-xl p-2.5 flex flex-col items-center justify-center transition cursor-pointer group';
+                btn.onclick = () => auditionSingleItem(char, code);
+                btn.innerHTML = `
+                    <span class="font-mono font-bold text-base text-white group-hover:text-sky-400">${char}</span>
+                    <span class="font-mono text-sm text-amber-400 tracking-widest mt-0.5">${pretty}</span>
+                    ${subtext ? `<span class="text-[10px] text-slate-500 mt-0.5 truncate max-w-full">${subtext}</span>` : ''}
+                `;
+                return btn;
+            };
+
+            'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach(ch => {
+                lettersGrid.appendChild(createTile(ch, MORSE_DICT[ch]));
+            });
+
+            '0123456789'.split('').forEach(num => {
+                numbersGrid.appendChild(createTile(num, MORSE_DICT[num]));
+            });
+
+            ['.', ',', '?', '/', '-', '=', '@', '!'].forEach(p => {
+                punctGrid.appendChild(createTile(p, MORSE_DICT[p]));
+            });
+
+            Object.keys(PROSIGN_DESCRIPTIONS).forEach(ps => {
+                prosignsGrid.appendChild(createTile(ps, MORSE_DICT[ps], PROSIGN_DESCRIPTIONS[ps]));
+            });
+        }
+
+        /**
+         * ============================================================================
+         * 8. INITIALIZATION ON WINDOW LOAD
+         * ============================================================================
+         */
+        window.onload = function () {
+            buildReferenceGrids();
+            updateGlobalControlsUI();
+            resizeTimingCanvas();
+            prepareTxTokens();
+            generateNewDrill(false);
+        };
+    </script>
+</body>
+</html>
